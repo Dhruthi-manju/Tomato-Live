@@ -1,0 +1,23 @@
+# Python environments
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Git
+.git/
+
+# Local and Docker environment secrets
+.env
+.env.docker
+
+# Database backups and exports
+backups/
+*.dump
+*.sql
+
+# Logs
+*.log

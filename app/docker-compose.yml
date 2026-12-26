@@ -1,0 +1,14 @@
+services:
+  app:
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+
+  db:
+    image: postgres:16
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_PASSWORD: Dhruthi@123
+      POSTGRES_DB: tomato_live
