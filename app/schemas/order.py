@@ -1,6 +1,5 @@
-
-from decimal import Decimal
 from datetime import datetime
+from decimal import Decimal
 
 from pydantic import (
     BaseModel,
@@ -11,30 +10,18 @@ from pydantic import (
 
 from app.models.order import OrderStatus
 
+# VALIDATE INDIVIDUAL FOOD ITEMS
 
-# --------------------------------------------------
-# 1. VALIDATE INDIVIDUAL FOOD ITEMS
-# --------------------------------------------------
 
 class OrderItemCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(
-        min_length=1,
-        max_length=150
-    )
+    name: str = Field(min_length=1, max_length=150)
 
-    quantity: int = Field(
-        gt=0,
-        le=100
-    )
+    quantity: int = Field(gt=0, le=100)
 
-    unit_price: Decimal = Field(
-        ge=0,
-        max_digits=10,
-        decimal_places=2
-    )
+    unit_price: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
 
     @field_validator("name")
     @classmethod
@@ -47,50 +34,30 @@ class OrderItemCreate(BaseModel):
         return value
 
 
-# --------------------------------------------------
-# 2. VALIDATE COMPLETE ORDER REQUEST
-# --------------------------------------------------
+# VALIDATE COMPLETE ORDER REQUEST
+
 
 class OrderCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    restaurant_id: str = Field(
-        min_length=1,
-        max_length=100
-    )
+    restaurant_id: str = Field(min_length=1, max_length=100)
 
-    items: list[OrderItemCreate] = Field(
-        min_length=1,
-        max_length=50
-    )
+    items: list[OrderItemCreate] = Field(min_length=1, max_length=50)
 
-    customer_lat: float = Field(
-        ge=-90,
-        le=90
-    )
+    customer_lat: float = Field(ge=-90, le=90)
 
-    customer_lng: float = Field(
-        ge=-180,
-        le=180
-    )
+    customer_lng: float = Field(ge=-180, le=180)
 
-    customer_address: str | None = Field(
-        default=None,
-        max_length=500
-    )
+    customer_address: str | None = Field(default=None, max_length=500)
 
     delivery_fee: Decimal = Field(
-        default=Decimal("30.00"),
-        ge=0,
-        max_digits=10,
-        decimal_places=2
+        default=Decimal("30.00"), ge=0, max_digits=10, decimal_places=2
     )
 
 
-# --------------------------------------------------
-# 3. VALIDATE ORDER STATUS UPDATE REQUEST
-# --------------------------------------------------
+# VALIDATE ORDER STATUS UPDATE REQUEST
+
 
 class OrderStatusUpdate(BaseModel):
 
@@ -99,9 +66,8 @@ class OrderStatusUpdate(BaseModel):
     status: OrderStatus
 
 
-# --------------------------------------------------
-# 4. REPRESENT AN ITEM IN API RESPONSE
-# --------------------------------------------------
+# REPRESENT AN ITEM IN API RESPONSE
+
 
 class OrderItemResponse(BaseModel):
 
@@ -112,9 +78,8 @@ class OrderItemResponse(BaseModel):
     unit_price: Decimal
 
 
-# --------------------------------------------------
-# 5. STANDARD ORDER RESPONSE
-# --------------------------------------------------
+# STANDARD ORDER RESPONSE
+
 
 class OrderResponse(BaseModel):
 

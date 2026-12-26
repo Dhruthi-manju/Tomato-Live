@@ -10,14 +10,19 @@ __pycache__/
 # Git
 .git/
 
-# Local and Docker environment secrets
+# Environment files and secrets
 .env
-.env.docker
+.env.*
+!.env.example
 
-# Database backups and exports
+# Database backups
 backups/
 *.dump
 *.sql
 
 # Logs
 *.log
+
+# IDE
+.vscode/
+.idea/

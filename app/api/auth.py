@@ -1,25 +1,21 @@
-
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
-from pydantic import BaseModel, EmailStr, Field
 from typing import Literal
 
-from app.core.database import get_db
-from app.core.security import (
-    hash_password,
-    verify_password,
-    create_access_token
-)
-from app.models.user import User
-from app.api.deps import get_current_user
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import get_current_user
+from app.core.database import get_db
+from app.core.security import create_access_token, hash_password, verify_password
+from app.models.user import User
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
 
-# -------------------- REQUEST SCHEMAS --------------------
+# REQUEST SCHEMAS
+
 
 class RegisterRequest(BaseModel):
     email: EmailStr
@@ -40,37 +36,28 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
 
 
-# -------------------- REGISTER --------------------
+# REGISTER
+
 
 @router.post(
-    "/register",
-    response_model=TokenResponse,
-    status_code=status.HTTP_201_CREATED
+    "/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED
 )
-async def register(
-    data: RegisterRequest,
-    db: AsyncSession = Depends(get_db)
-):
+async def register(data: RegisterRequest, db: AsyncSession = Depends(get_db)):
 
     # Check whether email already exists
-    result = await db.execute(
-        select(User).where(User.email == data.email)
-    )
+    result = await db.execute(select(User).where(User.email == data.email))
 
     existing_user = result.scalar_one_or_none()
 
     if existing_user:
-        raise HTTPException(
-            status_code=400,
-            detail="Email already registered"
-        )
+        raise HTTPException(status_code=400, detail="Email already registered")
 
     # Create customer account
     user = User(
         email=data.email,
         password_hash=hash_password(data.password),
         name=data.name,
-        role="customer"
+        role="customer",
     )
 
     db.add(user)
@@ -82,63 +69,45 @@ async def register(
     except IntegrityError:
         await db.rollback()
 
-        raise HTTPException(
-            status_code=400,
-            detail="Email already registered"
-        )
+        raise HTTPException(status_code=400, detail="Email already registered")
 
     # Generate JWT token
-    token = create_access_token({
-        "sub": user.id,
-        "role": user.role
-    })
+    token = create_access_token({"sub": user.id, "role": user.role})
 
     return TokenResponse(access_token=token)
 
 
-# -------------------- LOGIN --------------------
+# LOGIN
+
 
 @router.post("/login", response_model=TokenResponse)
-async def login(
-    data: LoginRequest,
-    db: AsyncSession = Depends(get_db)
-):
+async def login(data: LoginRequest, db: AsyncSession = Depends(get_db)):
 
-    result = await db.execute(
-        select(User).where(User.email == data.email)
-    )
+    result = await db.execute(select(User).where(User.email == data.email))
 
     user = result.scalar_one_or_none()
 
     # Verify user and password
-    if not user or not verify_password(
-        data.password,
-        user.password_hash
-    ):
+    if not user or not verify_password(data.password, user.password_hash):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password"
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password"
         )
 
     # Generate token with authenticated user's identity
-    token = create_access_token({
-        "sub": user.id,
-        "role": user.role
-    })
+    token = create_access_token({"sub": user.id, "role": user.role})
 
     return TokenResponse(access_token=token)
 
 
-# -------------------- CURRENT USER --------------------
+# CURRENT USER
+
 
 @router.get("/me")
-async def me(
-    current_user: User = Depends(get_current_user)
-):
+async def me(current_user: User = Depends(get_current_user)):
 
     return {
         "id": current_user.id,
         "email": current_user.email,
         "name": current_user.name,
-        "role": current_user.role
+        "role": current_user.role,
     }

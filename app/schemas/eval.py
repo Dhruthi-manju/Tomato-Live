@@ -23,8 +23,6 @@ class ActorCreate(BaseModel):
     def validate_profile_fields(self):
         if self.role == "restaurant":
             if self.latitude is None or self.longitude is None:
-                raise ValueError(
-                    "Restaurant actors require latitude and longitude"
-                )
+                raise ValueError("Restaurant actors require latitude and longitude")
 
         return self

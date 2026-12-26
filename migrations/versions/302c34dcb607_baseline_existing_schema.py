@@ -1,25 +1,23 @@
-
 """baseline existing schema
 
 Revision ID: 302c34dcb607
 Revises:
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 revision: str = "302c34dcb607"
-down_revision: Union[str, Sequence[str], None] = None
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = None
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
 
-    # 1. USERS
+    # USERS
     op.create_table(
         "users",
         sa.Column("id", sa.String(), nullable=False),
@@ -43,7 +41,7 @@ def upgrade() -> None:
         unique=True,
     )
 
-    # 2. RIDER PROFILES
+    # RIDER PROFILES
     op.create_table(
         "rider_profiles",
         sa.Column("user_id", sa.String(), nullable=False),
@@ -56,7 +54,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("user_id"),
     )
 
-    # 3. RESTAURANT PROFILES
+    # RESTAURANT PROFILES
     op.create_table(
         "restaurant_profiles",
         sa.Column("user_id", sa.String(), nullable=False),
@@ -70,7 +68,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("user_id"),
     )
 
-    # 4. ORDERS
+    # ORDERS
     op.create_table(
         "orders",
         sa.Column("id", sa.String(), nullable=False),
@@ -130,4 +128,3 @@ def downgrade() -> None:
     )
 
     op.drop_table("users")
-

@@ -1,14 +1,13 @@
-
 import asyncio
 
-from app.core.redis import init_redis, get_redis, close_redis
+from app.core.redis import close_redis, get_redis, init_redis
 from app.services.rider import (
-    update_rider_location,
-    is_rider_online,
-    get_rider_location,
     get_nearby_rider_ids,
-    mark_rider_offline,
+    get_rider_location,
     heartbeat_key,
+    is_rider_online,
+    mark_rider_offline,
+    update_rider_location,
 )
 
 

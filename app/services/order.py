@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from math import isclose
 
@@ -11,20 +10,14 @@ from app.models.order import Order, OrderStatus
 from app.models.user import RestaurantProfile
 from app.schemas.order import OrderCreate
 
-
-# ==================================================
 # PART 1: ORDER CREATION AND IDEMPOTENCY
-# ==================================================
 
 
 def calculate_order_total(data: OrderCreate) -> int:
     """Calculate total and convert rupees into paise."""
 
     subtotal = sum(
-        (
-            item.unit_price * item.quantity
-            for item in data.items
-        ),
+        (item.unit_price * item.quantity for item in data.items),
         Decimal("0.00"),
     )
 
@@ -36,10 +29,7 @@ def calculate_order_total(data: OrderCreate) -> int:
 def prepare_order_items(data: OrderCreate) -> list[dict]:
     """Convert Pydantic items into JSON-compatible dictionaries."""
 
-    return [
-        item.model_dump(mode="json")
-        for item in data.items
-    ]
+    return [item.model_dump(mode="json") for item in data.items]
 
 
 def is_same_order_request(
@@ -124,9 +114,7 @@ async def create_order(
 
     # STEP 2: Find the restaurant profile.
     result = await db.execute(
-        select(RestaurantProfile).where(
-            RestaurantProfile.user_id == data.restaurant_id
-        )
+        select(RestaurantProfile).where(RestaurantProfile.user_id == data.restaurant_id)
     )
 
     restaurant = result.scalar_one_or_none()
@@ -188,9 +176,7 @@ async def create_order(
         return existing_order, False
 
 
-# ==================================================
 # PART 2: ORDER STATE MACHINE
-# ==================================================
 
 
 ALLOWED_TRANSITIONS = {
@@ -225,9 +211,7 @@ async def update_order_status(
 
     # STEP 1: Fetch and lock the order.
     result = await db.execute(
-        select(Order)
-        .where(Order.id == order_id)
-        .with_for_update()
+        select(Order).where(Order.id == order_id).with_for_update()
     )
 
     order = result.scalar_one_or_none()
@@ -299,8 +283,7 @@ async def update_order_status(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=(
-                f"Role '{actor_role}' cannot set status "
-                f"to '{new_status.value}'."
+                f"Role '{actor_role}' cannot set status " f"to '{new_status.value}'."
             ),
         )
 

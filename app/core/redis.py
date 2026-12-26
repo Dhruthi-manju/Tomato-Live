@@ -1,8 +1,7 @@
-#this file provides the shared redis connection
+# this file provides the shared redis connection
 from redis.asyncio import Redis
 
 from app.core.config import get_settings
-
 
 settings = get_settings()
 

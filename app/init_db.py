@@ -1,7 +1,6 @@
 import asyncio
 
 from app.core.database import Base, engine
-from app import models
 
 
 async def initialize_database():

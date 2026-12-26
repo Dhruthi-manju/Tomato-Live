@@ -1,14 +1,14 @@
-import uuid
 import enum
+import uuid
 from datetime import datetime
 
 from sqlalchemy import (
-    String,
-    Integer,
     DateTime,
     ForeignKey,
-    UniqueConstraint,
     Index,
+    Integer,
+    String,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column

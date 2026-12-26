@@ -1,9 +1,6 @@
 import hashlib
 import hmac
-import json
 import time
-
-from datetime import datetime, timezone
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -13,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.models.order import Order
 from app.models.payment import Payment, PaymentStatus, PaymentWebhookEvent
-
 
 settings = get_settings()
 
@@ -28,7 +24,7 @@ def verify_webhook_signature(
 
     try:
         timestamp_value = int(timestamp)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         raise HTTPException(401, "Invalid webhook timestamp.")
 
     # Reject requests older or newer than the permitted five-minute window.
@@ -72,7 +68,7 @@ async def process_payment_webhook(
 
     try:
         amount = int(event["amount"])
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         raise HTTPException(400, "Invalid payment amount.")
 
     if amount <= 0:
@@ -83,9 +79,7 @@ async def process_payment_webhook(
         # are serialized.
         result = await db.execute(
             select(Payment)
-            .where(
-                Payment.provider_payment_id == event["payment_id"]
-            )
+            .where(Payment.provider_payment_id == event["payment_id"])
             .with_for_update()
         )
         payment = result.scalar_one_or_none()
@@ -117,9 +111,7 @@ async def process_payment_webhook(
             raise HTTPException(409, "Payment is already marked as paid.")
 
         order_result = await db.execute(
-            select(Order)
-            .where(Order.id == payment.order_id)
-            .with_for_update()
+            select(Order).where(Order.id == payment.order_id).with_for_update()
         )
         order = order_result.scalar_one_or_none()
 

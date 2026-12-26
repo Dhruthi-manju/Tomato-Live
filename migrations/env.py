@@ -1,4 +1,3 @@
-
 import asyncio
 from logging.config import fileConfig
 
@@ -8,7 +7,6 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.core.config import get_settings
 from app.core.database import Base
-from app import models
 
 config = context.config
 
@@ -18,10 +16,7 @@ if config.config_file_name is not None:
 # Read the database URL from the application's .env settings.
 settings = get_settings()
 
-config.set_main_option(
-    "sqlalchemy.url",
-    settings.DATABASE_URL.replace("%", "%%")
-)
+config.set_main_option("sqlalchemy.url", settings.DATABASE_URL.replace("%", "%%"))
 
 # All imported SQLAlchemy models are registered here.
 target_metadata = Base.metadata
@@ -83,4 +78,3 @@ if context.is_offline_mode():
     run_migrations_offline()
 else:
     run_migrations_online()
-

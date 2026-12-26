@@ -1,14 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import hash_password
-from app.models.user import User, RiderProfile, RestaurantProfile
+from app.models.user import RestaurantProfile, RiderProfile, User
 from app.schemas.eval import ActorCreate
-
 
 router = APIRouter(
     prefix="/api/eval",
@@ -34,9 +33,7 @@ async def create_evaluation_actor(
         )
 
     # Check for an existing email.
-    result = await db.execute(
-        select(User).where(User.email == data.email)
-    )
+    result = await db.execute(select(User).where(User.email == data.email))
 
     if result.scalar_one_or_none():
         raise HTTPException(

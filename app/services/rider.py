@@ -1,4 +1,3 @@
-
 from redis.asyncio import Redis
 
 GEO_KEY = "tomato:riders:geo"
@@ -43,9 +42,7 @@ async def is_rider_online(
 ) -> bool:
     """A rider is online while their heartbeat key exists."""
 
-    return bool(
-        await redis.exists(heartbeat_key(rider_id))
-    )
+    return bool(await redis.exists(heartbeat_key(rider_id)))
 
 
 async def get_rider_location(
@@ -96,9 +93,7 @@ async def get_nearby_rider_ids(
     # Redis client returns strings. Normalize IDs
     # before using them in PostgreSQL queries.
     nearby_riders = [
-        rider_id.decode("utf-8")
-        if isinstance(rider_id, bytes)
-        else rider_id
+        rider_id.decode("utf-8") if isinstance(rider_id, bytes) else rider_id
         for rider_id in nearby_riders
     ]
 

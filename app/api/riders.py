@@ -1,20 +1,20 @@
-#receives HTTP requests and check authorization
+# receives HTTP requests and check authorization
+
+import json
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
-
-from app.schemas.rider import RiderLocationUpdate
-from app.services.rider import update_rider_location
-from app.api.deps import require_roles
-from app.core.redis import get_redis
-from app.core.config import get_settings
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from app.models.offer import OrderOffer
-from app.schemas.rider import RiderOfferResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import require_roles
+from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.redis import get_redis
+from app.models.offer import OrderOffer
+from app.schemas.rider import RiderLocationUpdate, RiderOfferResponse
 from app.services.dispatch import accept_rider_offer
-import logging
-import json
+from app.services.rider import update_rider_location
 
 logger = logging.getLogger(__name__)
 
@@ -40,37 +40,39 @@ async def update_location(
     # Ensure a rider can update only their own location.
     if current_user.id != rider_id:
         raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail="You cannot update another rider's location",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot update another rider's location",
         )
 
     # Log before calling Redis service.
     logger.info(
-    "Updating location for rider_id=%s",
+        "Updating location for rider_id=%s",
         current_user.id,
     )
 
     # Store coordinates and refresh the online heartbeat.
     await update_rider_location(
-    redis=redis,
-    rider_id=current_user.id,
-    latitude=payload.latitude,
-    longitude=payload.longitude,
-    offline_seconds=settings.RIDER_OFFLINE_SECONDS,
+        redis=redis,
+        rider_id=current_user.id,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        offline_seconds=settings.RIDER_OFFLINE_SECONDS,
     )
     await redis.publish(
-    f"tomato:rider:{current_user.id}:location",
-    __import__("json").dumps({
-        "rider_id": current_user.id,
-        "latitude": payload.latitude,
-        "longitude": payload.longitude,
-    }),
+        f"tomato:rider:{current_user.id}:location",
+        __import__("json").dumps(
+            {
+                "rider_id": current_user.id,
+                "latitude": payload.latitude,
+                "longitude": payload.longitude,
+            }
+        ),
     )
 
     # Log after successful Redis update.
     logger.info(
-    "Location updated successfully for rider_id=%s",
-    current_user.id,
+        "Location updated successfully for rider_id=%s",
+        current_user.id,
     )
 
     return {
@@ -80,7 +82,6 @@ async def update_location(
         "longitude": payload.longitude,
         "status": "online",
     }
-
 
 
 @router.get(
@@ -114,6 +115,7 @@ async def get_rider_offers(
 
     return offers
 
+
 @router.post("/{rider_id}/offers/{offer_id}/accept")
 async def accept_offer(
     rider_id: str,
@@ -143,11 +145,13 @@ async def accept_offer(
     # Publish the updated order state after successful acceptance.
     await redis.publish(
         f"tomato:order:{order.id}:tracking",
-        json.dumps({
-            "order_id": order.id,
-            "status": order.status,
-            "rider_id": order.rider_id,
-        }),
+        json.dumps(
+            {
+                "order_id": order.id,
+                "status": order.status,
+                "rider_id": order.rider_id,
+            }
+        ),
     )
 
     return {

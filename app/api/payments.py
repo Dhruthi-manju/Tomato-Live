@@ -1,14 +1,13 @@
 import json
 
-from fastapi import APIRouter, Depends, Request, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.services.payment import (
-    verify_webhook_signature,
     process_payment_webhook,
+    verify_webhook_signature,
 )
-
 
 router = APIRouter(
     prefix="/api/payments",
@@ -37,7 +36,7 @@ async def payment_webhook(
 
     try:
         event = json.loads(payload)
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    except json.JSONDecodeError, UnicodeDecodeError:
         raise HTTPException(400, "Invalid JSON payload.")
 
     if not isinstance(event, dict):

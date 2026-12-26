@@ -1,34 +1,28 @@
-
-from datetime import datetime, timedelta, timezone
-
-from sqlalchemy import select, func
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from fastapi import HTTPException
-
-from redis.asyncio import Redis
-
-from app.models.order import Order, OrderStatus
-from app.models.offer import OrderOffer, OfferStatus
-from app.models.user import User, RiderProfile
-
-from app.services.rider import get_nearby_rider_ids
-from app.core.config import get_settings
-from sqlalchemy import select, func,update
+from datetime import UTC, datetime, timedelta
 
 from arq import create_pool
 from arq.connections import RedisSettings
+from fastapi import HTTPException
+from redis.asyncio import Redis
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.models.offer import OfferStatus, OrderOffer
+from app.models.order import Order, OrderStatus
+from app.models.user import RiderProfile, User
+from app.services.rider import get_nearby_rider_ids
 
 settings = get_settings()
+
+
 async def enqueue_order_dispatch(order_id: str) -> None:
     """
     Submit an order dispatch job to ARQ.
     The job runs independently of the HTTP request.
     """
 
-    redis = await create_pool(
-        RedisSettings.from_dsn(settings.REDIS_URL)
-    )
+    redis = await create_pool(RedisSettings.from_dsn(settings.REDIS_URL))
 
     try:
         await redis.enqueue_job(
@@ -38,6 +32,7 @@ async def enqueue_order_dispatch(order_id: str) -> None:
         )
     finally:
         await redis.aclose()
+
 
 async def find_eligible_riders(
     db: AsyncSession,
@@ -83,13 +78,14 @@ async def find_eligible_riders(
 
         # Count active orders already assigned to this rider.
         active_orders_result = await db.execute(
-            select(func.count(Order.id))
-            .where(
+            select(func.count(Order.id)).where(
                 Order.rider_id == rider_id,
-                Order.status.in_([
-                    OrderStatus.READY.value,
-                    OrderStatus.PICKED_UP.value,
-                ]),
+                Order.status.in_(
+                    [
+                        OrderStatus.READY.value,
+                        OrderStatus.PICKED_UP.value,
+                    ]
+                ),
             )
         )
 
@@ -119,11 +115,7 @@ async def find_eligible_riders(
     # Preserve that ordering.
     eligible_set = set(eligible_riders)
 
-    return [
-        rider_id
-        for rider_id in nearby_rider_ids
-        if rider_id in eligible_set
-    ]
+    return [rider_id for rider_id in nearby_rider_ids if rider_id in eligible_set]
 
 
 async def create_rider_offer(
@@ -138,9 +130,7 @@ async def create_rider_offer(
     # Lock the order so simultaneous dispatch attempts
     # cannot create offers for different riders.
     result = await db.execute(
-        select(Order)
-        .where(Order.id == order_id)
-        .with_for_update()
+        select(Order).where(Order.id == order_id).with_for_update()
     )
 
     order = result.scalar_one_or_none()
@@ -165,8 +155,7 @@ async def create_rider_offer(
 
     # Ensure this rider has not already received an offer.
     existing_result = await db.execute(
-        select(OrderOffer)
-        .where(
+        select(OrderOffer).where(
             OrderOffer.order_id == order_id,
             OrderOffer.rider_id == rider_id,
         )
@@ -178,16 +167,14 @@ async def create_rider_offer(
             detail="This rider already received an offer.",
         )
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     offer = OrderOffer(
         order_id=order_id,
         rider_id=rider_id,
         status=OfferStatus.PENDING.value,
         offered_at=now,
-        expires_at=now + timedelta(
-            seconds=settings.OFFER_TIMEOUT_SECONDS
-        ),
+        expires_at=now + timedelta(seconds=settings.OFFER_TIMEOUT_SECONDS),
     )
 
     db.add(offer)
@@ -211,33 +198,27 @@ async def accept_rider_offer(
     """Accept an offer with consistent database lock ordering."""
 
     try:
-        # 1. Read the offer's order ID without locking the offer.
+        # Read the offer's order ID without locking the offer.
         initial_result = await db.execute(
-            select(OrderOffer.order_id).where(
-                OrderOffer.id == offer_id
-            )
+            select(OrderOffer.order_id).where(OrderOffer.id == offer_id)
         )
         order_id = initial_result.scalar_one_or_none()
 
         if order_id is None:
             raise HTTPException(404, "Offer not found.")
 
-        # 2. Lock the order first.
+        # Lock the order first.
         order_result = await db.execute(
-            select(Order)
-            .where(Order.id == order_id)
-            .with_for_update()
+            select(Order).where(Order.id == order_id).with_for_update()
         )
         order = order_result.scalar_one_or_none()
 
         if order is None:
             raise HTTPException(404, "Order not found.")
 
-        # 3. Now lock the offer.
+        # Now lock the offer.
         offer_result = await db.execute(
-            select(OrderOffer)
-            .where(OrderOffer.id == offer_id)
-            .with_for_update()
+            select(OrderOffer).where(OrderOffer.id == offer_id).with_for_update()
         )
         offer = offer_result.scalar_one_or_none()
 
@@ -251,12 +232,9 @@ async def accept_rider_offer(
             raise HTTPException(403, "This offer does not belong to you.")
 
         if offer.status != OfferStatus.PENDING.value:
-            raise HTTPException(
-                409,
-                f"Offer is already {offer.status}."
-            )
+            raise HTTPException(409, f"Offer is already {offer.status}.")
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         if offer.expires_at <= now:
             offer.status = OfferStatus.EXPIRED.value
@@ -271,7 +249,7 @@ async def accept_rider_offer(
         if order.rider_id is not None:
             raise HTTPException(409, "Order already assigned.")
 
-        # 4. Lock rider profile to serialize capacity checks.
+        # Lock rider profile to serialize capacity checks.
         profile_result = await db.execute(
             select(RiderProfile)
             .where(RiderProfile.user_id == rider_id)
@@ -282,30 +260,29 @@ async def accept_rider_offer(
         if profile is None:
             raise HTTPException(404, "Rider profile not found.")
 
-        # 5. Check current active assignments.
+        # Check current active assignments.
         active_result = await db.execute(
             select(func.count(Order.id)).where(
                 Order.rider_id == rider_id,
-                Order.status.in_([
-                    OrderStatus.READY.value,
-                    OrderStatus.PICKED_UP.value,
-                ]),
+                Order.status.in_(
+                    [
+                        OrderStatus.READY.value,
+                        OrderStatus.PICKED_UP.value,
+                    ]
+                ),
             )
         )
         active_count = active_result.scalar_one()
 
         if active_count >= profile.capacity:
-            raise HTTPException(
-                409,
-                "Rider has reached maximum order capacity."
-            )
+            raise HTTPException(409, "Rider has reached maximum order capacity.")
 
-        # 6. Assign the rider.
+        # Assign the rider.
         order.rider_id = rider_id
         offer.status = OfferStatus.ACCEPTED.value
         offer.responded_at = now
 
-        # 7. Cancel other outstanding offers.
+        # Cancel other outstanding offers.
         await db.execute(
             update(OrderOffer)
             .where(
@@ -319,7 +296,7 @@ async def accept_rider_offer(
             )
         )
 
-        # 8. Commit assignment and offer changes together.
+        # Commit assignment and offer changes together.
         await db.commit()
         await db.refresh(order)
 

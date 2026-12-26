@@ -3,7 +3,7 @@ import asyncio
 from sqlalchemy import text
 
 from app.core.database import engine
-from app.core.redis import init_redis, close_redis, get_redis
+from app.core.redis import close_redis, get_redis, init_redis
 
 
 async def main():

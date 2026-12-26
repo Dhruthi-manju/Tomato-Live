@@ -1,8 +1,8 @@
-#this file validates the incoming request data from rider
+# this file validates the incoming request data from rider
 
-from pydantic import BaseModel, Field, ConfigDict
 from datetime import datetime
-from pydantic import BaseModel, Field, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class RiderOfferResponse(BaseModel):
@@ -16,6 +16,7 @@ class RiderOfferResponse(BaseModel):
     expires_at: datetime
     responded_at: datetime | None
     rejection_reason: str | None
+
 
 class RiderLocationUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")

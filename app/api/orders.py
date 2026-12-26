@@ -1,24 +1,21 @@
+import json
+import logging
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+from fastapi.responses import StreamingResponse
+from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
 from app.api.deps import get_current_user
-from app.models.user import User
-from app.models.order import Order, OrderStatus
-
-from app.schemas.order import OrderCreate, OrderResponse, OrderStatusUpdate
-from app.services.order import create_order, update_order_status
-from app.services.dispatch import enqueue_order_dispatch
-
-import json
-from redis.asyncio import Redis
+from app.core.database import get_db
 from app.core.redis import get_redis
+from app.models.order import Order, OrderStatus
+from app.models.user import User
+from app.schemas.order import OrderCreate, OrderResponse, OrderStatusUpdate
+from app.services.dispatch import enqueue_order_dispatch
+from app.services.order import create_order, update_order_status
 from app.services.rider import get_rider_location
-from fastapi.responses import StreamingResponse
-from fastapi import Request
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -28,9 +25,8 @@ router = APIRouter(
 )
 
 
-# --------------------------------------------------
-# 1. CREATE ORDER
-# --------------------------------------------------
+# CREATE ORDER
+
 
 @router.post(
     "",
@@ -83,9 +79,7 @@ async def create_new_order(
     return order
 
 
-# --------------------------------------------------
 # UPDATE ORDER STATUS
-# --------------------------------------------------
 
 
 @router.post(
@@ -100,15 +94,11 @@ async def change_order_status(
     redis: Redis = Depends(get_redis),
 ):
     # STEP 1: Read the existing order status.
-    existing_result = await db.execute(
-        select(Order).where(Order.id == order_id)
-    )
+    existing_result = await db.execute(select(Order).where(Order.id == order_id))
 
     existing_order = existing_result.scalar_one_or_none()
 
-    previous_status = (
-        existing_order.status if existing_order is not None else None
-    )
+    previous_status = existing_order.status if existing_order is not None else None
 
     # STEP 2: Validate and update the order status.
     order = await update_order_status(
@@ -119,13 +109,15 @@ async def change_order_status(
         new_status=data.status,
     )
     await redis.publish(
-    f"tomato:order:{order.id}:tracking",
-    json.dumps({
-        "order_id": order.id,
-        "status": order.status,
-        "rider_id": order.rider_id,
-    }),
-)
+        f"tomato:order:{order.id}:tracking",
+        json.dumps(
+            {
+                "order_id": order.id,
+                "status": order.status,
+                "rider_id": order.rider_id,
+            }
+        ),
+    )
 
     # STEP 3: Queue dispatch after successful READY transition.
     if (
@@ -149,9 +141,9 @@ async def change_order_status(
     # STEP 4: Return the updated order.
     return order
 
-# --------------------------------------------------
-# 2. GET ALL ORDERS FOR CURRENT CUSTOMER
-# --------------------------------------------------
+
+# GET ALL ORDERS FOR CURRENT CUSTOMER
+
 
 @router.get(
     "/me",
@@ -176,9 +168,8 @@ async def my_orders(
     return result.scalars().all()
 
 
-# --------------------------------------------------
-# 3. GET ONE ORDER
-# --------------------------------------------------
+# GET ONE ORDER
+
 
 @router.get(
     "/{order_id}",
@@ -189,9 +180,7 @@ async def get_order(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(
-        select(Order).where(Order.id == order_id)
-    )
+    result = await db.execute(select(Order).where(Order.id == order_id))
 
     order = result.scalar_one_or_none()
 
@@ -203,28 +192,11 @@ async def get_order(
 
     # Customers can view only their own orders.
     if (
-        current_user.role == "customer"
-        and order.customer_id != current_user.id
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You cannot access this order.",
+        (current_user.role == "customer" and order.customer_id != current_user.id)
+        or (
+            current_user.role == "restaurant" and order.restaurant_id != current_user.id
         )
-
-    # Restaurants can view only their own orders.
-    elif (
-        current_user.role == "restaurant"
-        and order.restaurant_id != current_user.id
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You cannot access this order.",
-        )
-
-    # Riders can view only orders assigned to them.
-    elif (
-        current_user.role == "rider"
-        and order.rider_id != current_user.id
+        or (current_user.role == "rider" and order.rider_id != current_user.id)
     ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -244,7 +216,7 @@ async def get_order(
 
     return order
 
-import asyncio
+
 @router.get("/{order_id}/track")
 async def track_order(
     order_id: str,
@@ -253,9 +225,7 @@ async def track_order(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ):
-    result = await db.execute(
-        select(Order).where(Order.id == order_id)
-    )
+    result = await db.execute(select(Order).where(Order.id == order_id))
     order = result.scalar_one_or_none()
 
     if order is None:
@@ -264,18 +234,11 @@ async def track_order(
     # Verify order access.
     allowed = (
         current_user.role == "admin"
+        or (current_user.role == "customer" and order.customer_id == current_user.id)
         or (
-            current_user.role == "customer"
-            and order.customer_id == current_user.id
+            current_user.role == "restaurant" and order.restaurant_id == current_user.id
         )
-        or (
-            current_user.role == "restaurant"
-            and order.restaurant_id == current_user.id
-        )
-        or (
-            current_user.role == "rider"
-            and order.rider_id == current_user.id
-        )
+        or (current_user.role == "rider" and order.rider_id == current_user.id)
     )
 
     if not allowed:
@@ -285,21 +248,15 @@ async def track_order(
         pubsub = redis.pubsub()
 
         try:
-            await pubsub.subscribe(
-                f"tomato:order:{order_id}:tracking"
-            )
+            await pubsub.subscribe(f"tomato:order:{order_id}:tracking")
 
             if order.rider_id:
-                await pubsub.subscribe(
-                    f"tomato:rider:{order.rider_id}:location"
-                )
+                await pubsub.subscribe(f"tomato:rider:{order.rider_id}:location")
 
             # Send initial tracking snapshot.
             location = None
             if order.rider_id:
-                location = await get_rider_location(
-                    redis, order.rider_id
-                )
+                location = await get_rider_location(redis, order.rider_id)
 
             initial_data = {
                 "order_id": order.id,
@@ -328,14 +285,9 @@ async def track_order(
                     new_rider_id = event_data.get("rider_id")
 
                     if new_rider_id:
-                        await pubsub.subscribe(
-                            f"tomato:rider:{new_rider_id}:location"
-                        )
+                        await pubsub.subscribe(f"tomato:rider:{new_rider_id}:location")
 
-                    yield (
-                        f"event: tracking\n"
-                        f"data: {json.dumps(event_data)}\n\n"
-                    )
+                    yield (f"event: tracking\n" f"data: {json.dumps(event_data)}\n\n")
                 else:
                     yield ": keep-alive\n\n"
         finally:

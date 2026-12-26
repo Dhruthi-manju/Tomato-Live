@@ -1,9 +1,4 @@
-# Environment variables and secrets
-.env
-.env.*
-!.env.example
-
-# Python virtual environments
+# Python environments
 .venv/
 venv/
 
@@ -12,28 +7,22 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# IDE and editor
-.vscode/
-.idea/
-
 # Git
 .git/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
 
 # Database backups
 backups/
 *.dump
 *.sql
 
-# Migration backup files
-*.bak
-
 # Logs
 *.log
 
-# Coverage
-.coverage
-htmlcov/
-
-# OS files
-.DS_Store
-Thumbs.db
+# IDE
+.vscode/
+.idea/

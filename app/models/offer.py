@@ -1,23 +1,21 @@
-
-import uuid
 import enum
+import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
-    String,
+    CheckConstraint,
     DateTime,
     ForeignKey,
-    Integer,
-    UniqueConstraint,
     Index,
-    CheckConstraint,
+    String,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from app.core.database import Base
-from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from app.models.order import Order
@@ -36,13 +34,13 @@ class OrderOffer(Base):
     __tablename__ = "order_offers"
 
     __table_args__ = (
-        #prevents the same rider from recieving multiple offers for the same order
+        # prevents the same rider from recieving multiple offers for the same order
         UniqueConstraint(
             "order_id",
             "rider_id",
             name="uq_order_offer_order_rider",
         ),
-        #Helps queries that look for offers associated with an order and their statuses.
+        # Helps queries that look for offers associated with an order and their statuses.
         Index(
             "ix_order_offers_order_status",
             "order_id",
@@ -121,12 +119,12 @@ class OrderOffer(Base):
     )
 
     # Relationships
-    order: Mapped["Order"] = relationship(
+    order: Mapped[Order] = relationship(
         "Order",
         back_populates="offers",
     )
 
-    rider: Mapped["User"] = relationship(
+    rider: Mapped[User] = relationship(
         "User",
         back_populates="received_offers",
         foreign_keys=[rider_id],
