@@ -8,7 +8,7 @@ from app.core.redis import init_redis, close_redis
 from app.core.logging_config import configure_logging
 
 from app.api import auth, orders, riders, eval,payments,support
-
+from fastapi.responses import RedirectResponse
 
 # Configure application logging
 configure_logging()
@@ -54,6 +54,11 @@ app.include_router(riders.router)
 app.include_router(eval.router)
 app.include_router(payments.router)
 app.include_router(support.router)
+
+
+@app.get("/", include_in_schema=False)
+async def root():
+    return RedirectResponse(url="/docs")
 
 @app.get("/health")
 async def health():
