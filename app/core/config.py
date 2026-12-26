@@ -1,6 +1,6 @@
 
 from functools import lru_cache
-
+from pydantic import field_validator
 from pydantic_settings import BaseSettings , SettingsConfigDict
 #BaseSettings reads the env file
 #SettingsConfigDict configures how settings are loaded
@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 60 * 24 * 7
 
+    @field_validator("DEBUG", mode="before")
+    @classmethod
+    def clean_debug_value(cls, value):
+            if isinstance(value, str):
+                return value.strip()
+            return value
+    
     # Database
     DATABASE_URL: str
 
