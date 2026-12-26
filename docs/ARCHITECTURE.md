@@ -637,9 +637,9 @@ These tests are important before treating the complete delivery workflow as prod
 
 ---
 
-**Project:** Tomato Live  
-**Backend:** FastAPI  
-**Database:** PostgreSQL  
-**Geospatial and Messaging:** Redis  
-**Background Processing:** ARQ  
+**Project:** Tomato Live
+**Backend:** FastAPI
+**Database:** PostgreSQL
+**Geospatial and Messaging:** Redis
+**Background Processing:** ARQ
 **Real-Time Tracking:** Server-Sent Events
