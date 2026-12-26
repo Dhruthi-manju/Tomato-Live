@@ -12,10 +12,20 @@ redis_client: Redis | None = None
 async def init_redis() -> None:
     global redis_client
 
-    redis_client = Redis.from_url(
-        settings.REDIS_URL,
-        decode_responses=True
+    redis_url = settings.REDIS_URL or ""
+
+    print(
+        "REDIS DIAGNOSTICS:",
+        {
+            "present": bool(redis_url),
+            "scheme": redis_url.split("://", 1)[0] if "://" in redis_url else "MISSING",
+            "length": len(redis_url),
+            "leading_whitespace": redis_url != redis_url.lstrip(),
+            "trailing_whitespace": redis_url != redis_url.rstrip(),
+        },
     )
+
+    redis_client = Redis.from_url(redis_url, decode_responses=True)
 
     # Verify that Redis is reachable
     await redis_client.ping()
