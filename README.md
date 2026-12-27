@@ -149,3 +149,11 @@ The dispatch process runs independently of the HTTP request.
                     |
                     v
                 CLIENT
+
+## Environment Configuration
+
+For the list of required environment variables, their descriptions and
+local setup instructions, see [env.example.md](env.example.md).
+
+Create a private `.env` file for local development using the documented
+configuration. Never commit real credentials or production secrets.
